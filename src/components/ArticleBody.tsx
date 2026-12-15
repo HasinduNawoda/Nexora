@@ -1,5 +1,31 @@
 import type { ContentBlock } from "../types";
 
+function isSafeMediaUrl(raw?: string): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("/") || trimmed.startsWith("blob:")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isSafeYoutubeEmbedUrl(raw?: string): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw.trim());
+    const allowedHost =
+      parsed.hostname === "www.youtube.com" ||
+      parsed.hostname === "youtube.com" ||
+      parsed.hostname === "www.youtube-nocookie.com";
+    return parsed.protocol === "https:" && allowedHost && parsed.pathname.startsWith("/embed/");
+  } catch {
+    return false;
+  }
+}
+
 /** Renders the block-based article body: headings, paragraphs, images, video (upload or YouTube), and audio, in author order. */
 export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
   if (!blocks || blocks.length === 0) {
@@ -23,6 +49,7 @@ export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
               </p>
             );
           case "image":
+            if (!isSafeMediaUrl(block.url)) return null;
             return (
               <figure key={block.id}>
                 <img src={block.url} alt={block.caption || ""} className="w-full rounded-lg object-cover" />
@@ -35,24 +62,28 @@ export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
             return (
               <figure key={block.id}>
                 {block.source === "youtube" ? (
-                  <div className="aspect-video w-full overflow-hidden rounded-lg">
-                    <iframe
-                      src={block.url}
-                      title={block.caption || "Embedded video"}
-                      className="h-full w-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                ) : (
+                  isSafeYoutubeEmbedUrl(block.url) ? (
+                    <div className="aspect-video w-full overflow-hidden rounded-lg">
+                      <iframe
+                        src={block.url}
+                        title={block.caption || "Embedded video"}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
+                        allowFullScreen
+                      />
+                    </div>
+                  ) : null
+                ) : isSafeMediaUrl(block.url) ? (
                   <video src={block.url} controls className="w-full rounded-lg" />
-                )}
+                ) : null}
                 {block.caption && (
                   <figcaption className="mt-1.5 text-center font-mono text-xs text-slate-400">{block.caption}</figcaption>
                 )}
               </figure>
             );
           case "audio":
+            if (!isSafeMediaUrl(block.url)) return null;
             return (
               <figure key={block.id}>
                 <audio src={block.url} controls className="w-full" />

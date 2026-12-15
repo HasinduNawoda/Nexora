@@ -7,11 +7,30 @@ interface LoginResponse {
   token: string;
 }
 
+function extractLoginError(err: unknown): string {
+  if (err instanceof Error && err.message) {
+    try {
+      const parsed = JSON.parse(err.message) as Record<string, string>;
+      if (typeof parsed.error === "string" && parsed.error) {
+        return parsed.error;
+      }
+      const firstVal = Object.values(parsed)[0];
+      if (typeof firstVal === "string" && firstVal) {
+        return firstVal;
+      }
+    } catch {
+      return err.message;
+    }
+  }
+  return "Invalid username or password.";
+}
+
 export default function AdminLogin() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [website, setWebsite] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(
     searchParams.get("expired") ? "Your session expired. Please log in again." : ""
@@ -25,13 +44,14 @@ export default function AdminLogin() {
 
     try {
       const { token } = await api.post<LoginResponse>("/auth/login", {
-        username,
+        username: username.trim(),
         password,
+        website,
       });
       setAuthToken(token);
       navigate("/admin");
-    } catch {
-      setError("Login / Register is not yet implemented.");
+    } catch (err) {
+      setError(extractLoginError(err));
     } finally {
       setLoading(false);
     }
@@ -51,6 +71,26 @@ export default function AdminLogin() {
           <p className="mb-6 text-sm text-zinc-500">Enter your credentials to continue.</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Invisible honeypot trap for automated credential-stuffing bots */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed -left-[9999px] -top-[9999px] h-0 w-0 overflow-hidden opacity-0"
+            >
+              <label htmlFor="company-website">Website</label>
+              <input
+                id="company-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                maxLength={200}
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
+            </div>
+
             <div>
               <label className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-wide text-zinc-600">
                 Username
@@ -58,6 +98,7 @@ export default function AdminLogin() {
               <input
                 type="text"
                 autoComplete="username"
+                maxLength={100}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
@@ -73,6 +114,7 @@ export default function AdminLogin() {
                 <input
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
+                  maxLength={200}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -82,6 +124,7 @@ export default function AdminLogin() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-2.5 top-2.5 text-zinc-400 hover:text-zinc-600"
                   tabIndex={-1}
                 >
