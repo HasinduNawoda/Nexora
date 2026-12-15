@@ -6,8 +6,8 @@ function isSafeHref(url: string): boolean {
 }
 
 function renderInline(text: string): React.ReactNode[] {
-  // Supports **bold**, `code`, and [label](https://...) safely without dangerouslySetInnerHTML.
-  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  // Supports **bold**, *italic*, `code`, and [label](https://...) safely without dangerouslySetInnerHTML.
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
   const parts = text.split(tokenRegex);
 
   return parts.map((part, idx) => {
@@ -16,6 +16,13 @@ function renderInline(text: string): React.ReactNode[] {
         <strong key={idx} className="font-semibold text-white">
           {part.slice(2, -2)}
         </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-slate-100">
+          {part.slice(1, -1)}
+        </em>
       );
     }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {

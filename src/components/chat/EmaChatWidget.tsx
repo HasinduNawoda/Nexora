@@ -510,7 +510,7 @@ export default function EmaChatWidget() {
             {/* Message List */}
             <div className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5">
               {/* Greeting bubble */}
-              <div className="max-w-[88%] rounded-2xl border border-slate-800 bg-[#131C31] px-4 py-3 text-sm leading-relaxed text-slate-200">
+              <div className="max-w-[88%] rounded-2xl border border-slate-800 bg-black px-4 py-3 text-sm leading-relaxed text-slate-200">
                 {greetingText}
               </div>
 
@@ -522,7 +522,7 @@ export default function EmaChatWidget() {
                       key={prompt}
                       type="button"
                       onClick={() => void sendMessage(prompt)}
-                      className="cursor-pointer rounded-full border border-slate-700/80 bg-[#131C31] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#3D5AFE]/70 hover:text-sky-300"
+                      className="cursor-pointer rounded-full border border-slate-700/80 bg-black px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#3D5AFE]/70 hover:text-sky-300"
                     >
                       {prompt}
                     </button>
@@ -549,7 +549,7 @@ export default function EmaChatWidget() {
                       className={`max-w-[90%] min-w-0 overflow-hidden rounded-2xl border px-4 py-3 ${
                         msg.isError
                           ? "border-rose-500/40 bg-rose-950/40 text-rose-200"
-                          : "border-slate-800 bg-[#131C31] text-slate-200"
+                          : "border-slate-800 bg-black text-slate-200"
                       }`}
                     >
                       {msg.isError ? (
@@ -569,7 +569,7 @@ export default function EmaChatWidget() {
               {/* Typing indicator */}
               {isSending && (
                 <div className="flex justify-start">
-                  <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-800 bg-[#131C31] px-4 py-3 text-xs text-slate-400">
+                  <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-800 bg-black px-4 py-3 text-xs text-slate-400">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0EA5E9] [animation-delay:-0.2s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE] [animation-delay:-0.1s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7C3AED]" />
@@ -637,7 +637,7 @@ export default function EmaChatWidget() {
                     onClick={handleResetConversation}
                     title="Clear current session chat"
                     aria-label="Clear current session chat"
-                    className="shrink-0 cursor-pointer rounded-xl border border-slate-700/80 bg-[#131C31] px-2.5 py-2.5 font-mono text-xs text-slate-300 transition-colors hover:border-slate-600 hover:text-white"
+                    className="shrink-0 cursor-pointer rounded-xl border border-slate-700/80 bg-black px-2.5 py-2.5 font-mono text-xs text-slate-300 transition-colors hover:border-slate-600 hover:text-white"
                   >
                     New
                   </button>
