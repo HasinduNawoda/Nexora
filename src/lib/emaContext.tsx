@@ -38,7 +38,7 @@ export function EmaProvider({ children }: { children: React.ReactNode }) {
   const toggleChat = useCallback(() => setIsOpen((prev) => !prev), []);
 
   const openWithQuote = useCallback((quote: string) => {
-    const trimmed = quote.trim();
+    const trimmed = quote.trim().slice(0, 2000);
     if (!trimmed) return;
     setAttachedQuote(trimmed);
     setIsOpen(true);

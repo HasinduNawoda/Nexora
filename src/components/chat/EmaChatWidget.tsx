@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import EmaMascot from "./EmaMascot";
+import HighlightAskPill from "./HighlightAskPill";
 import MarkdownText from "./MarkdownText";
 import { sendChatMessage } from "../../lib/chatApi";
 import { useEma } from "../../lib/useEma";
@@ -11,38 +12,45 @@ const DEFAULT_POS = { x: 24, y: 96 };
 const VIEWPORT_PADDING = 12;
 const MIN_PANEL_WIDTH = 340;
 
-function getDefaultPanelDimensions(expanded: boolean) {
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+function getDefaultPanelDimensions(expanded: boolean, vw?: number, vh?: number) {
+  const width = vw ?? (typeof window !== "undefined" ? window.innerWidth : 1280);
+  const height = vh ?? (typeof window !== "undefined" ? window.innerHeight : 800);
 
   if (expanded) {
     return {
-      width: Math.min(vw * 0.94, 1040),
-      height: Math.min(vh * 0.88, vh - VIEWPORT_PADDING * 2),
+      width: Math.min(width * 0.94, 1040),
+      height: Math.min(height * 0.88, height - VIEWPORT_PADDING * 2),
     };
   }
   return {
-    width: Math.min(vw * 0.92, 680),
-    height: Math.min(720, vh - 100),
+    width: Math.min(width * 0.92, 680),
+    height: Math.min(720, height - 100),
   };
 }
 
-function getEffectiveWidth(expanded: boolean, customWidth: number | null) {
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const maxAllowed = Math.max(280, vw - VIEWPORT_PADDING * 2);
+function getEffectiveWidth(expanded: boolean, customWidth: number | null, vw?: number, vh?: number) {
+  const viewportW = vw ?? (typeof window !== "undefined" ? window.innerWidth : 1280);
+  const maxAllowed = Math.max(280, viewportW - VIEWPORT_PADDING * 2);
   const minAllowed = Math.min(MIN_PANEL_WIDTH, maxAllowed);
-  const raw = customWidth ?? getDefaultPanelDimensions(expanded).width;
+  const raw = customWidth ?? getDefaultPanelDimensions(expanded, viewportW, vh).width;
   return Math.min(Math.max(raw, minAllowed), maxAllowed);
 }
 
-function clampPosition(x: number, y: number, expanded: boolean, customWidth: number | null) {
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const width = getEffectiveWidth(expanded, customWidth);
-  const { height } = getDefaultPanelDimensions(expanded);
+function clampPosition(
+  x: number,
+  y: number,
+  expanded: boolean,
+  customWidth: number | null,
+  vw?: number,
+  vh?: number
+) {
+  const viewportW = vw ?? (typeof window !== "undefined" ? window.innerWidth : 1280);
+  const viewportH = vh ?? (typeof window !== "undefined" ? window.innerHeight : 800);
+  const width = getEffectiveWidth(expanded, customWidth, viewportW, viewportH);
+  const { height } = getDefaultPanelDimensions(expanded, viewportW, viewportH);
 
-  const maxX = Math.max(VIEWPORT_PADDING, vw - width - VIEWPORT_PADDING);
-  const maxY = Math.max(VIEWPORT_PADDING, vh - height - VIEWPORT_PADDING);
+  const maxX = Math.max(VIEWPORT_PADDING, viewportW - width - VIEWPORT_PADDING);
+  const maxY = Math.max(VIEWPORT_PADDING, viewportH - height - VIEWPORT_PADDING);
 
   return {
     x: Math.min(Math.max(x, VIEWPORT_PADDING), maxX),
@@ -73,6 +81,10 @@ export default function EmaChatWidget() {
   } = useEma();
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const [viewport, setViewport] = useState(() => ({
+    vw: typeof window !== "undefined" ? window.innerWidth : 1280,
+    vh: typeof window !== "undefined" ? window.innerHeight : 800,
+  }));
   const [customWidth, setCustomWidth] = useState<number | null>(null);
   const [position, setPosition] = useState(() =>
     clampPosition(DEFAULT_POS.x, DEFAULT_POS.y, false, null)
@@ -99,9 +111,24 @@ export default function EmaChatWidget() {
   } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const messagesAreaRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const sessionGenerationRef = useRef(0);
+  const prevArticleSlugRef = useRef<string | undefined>(activeArticle?.slug);
+
+  // Cancel any in-flight request if the user navigates to a different article mid-response.
+  useEffect(() => {
+    if (prevArticleSlugRef.current !== activeArticle?.slug) {
+      prevArticleSlugRef.current = activeArticle?.slug;
+      if (abortControllerRef.current) {
+        sessionGenerationRef.current += 1;
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+        setIsSending(false);
+      }
+    }
+  }, [activeArticle?.slug]);
 
   const handleResetConversation = useCallback(() => {
     sessionGenerationRef.current += 1;
@@ -131,25 +158,25 @@ export default function EmaChatWidget() {
     });
   }, []);
 
-  // Clamp position & custom width when window resizes or expanded state changes.
+  // Clamp position & custom width whenever viewport size or expanded state changes.
   useEffect(() => {
     setCustomWidth((prevWidth) =>
-      prevWidth !== null ? getEffectiveWidth(isExpanded, prevWidth) : null
+      prevWidth !== null
+        ? getEffectiveWidth(isExpanded, prevWidth, viewport.vw, viewport.vh)
+        : null
     );
-    setPosition((prev) => clampPosition(prev.x, prev.y, isExpanded, customWidth));
-  }, [isExpanded, customWidth]);
+    setPosition((prev) =>
+      clampPosition(prev.x, prev.y, isExpanded, customWidth, viewport.vw, viewport.vh)
+    );
+  }, [isExpanded, customWidth, viewport.vw, viewport.vh]);
 
   useEffect(() => {
     const onResize = () => {
-      setCustomWidth((prevWidth) => {
-        const nextWidth = prevWidth !== null ? getEffectiveWidth(isExpanded, prevWidth) : null;
-        setPosition((prevPos) => clampPosition(prevPos.x, prevPos.y, isExpanded, nextWidth));
-        return nextWidth;
-      });
+      setViewport({ vw: window.innerWidth, vh: window.innerHeight });
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [isExpanded]);
+  }, []);
 
   // Focus input when opening or attaching a highlighted quote.
   useEffect(() => {
@@ -247,14 +274,15 @@ export default function EmaChatWidget() {
 
   const sendMessage = useCallback(
     async (rawText: string, explicitQuote?: string) => {
-      const trimmed = rawText.trim();
+      const trimmed = rawText.trim().slice(0, 1500);
       if (!trimmed || isSending) return;
 
-      const quoteToSend = explicitQuote ?? attachedQuote ?? undefined;
+      const rawQuote = explicitQuote ?? attachedQuote ?? undefined;
+      const quoteToSend = rawQuote ? rawQuote.trim().slice(0, 2000) : undefined;
       const historyPayload = messages
         .filter((m) => !m.isError)
         .slice(-10)
-        .map((m) => ({ role: m.role, text: m.text }));
+        .map((m) => ({ role: m.role, text: m.text.slice(0, 1000) }));
 
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
@@ -263,7 +291,7 @@ export default function EmaChatWidget() {
         highlightedText: quoteToSend,
       };
 
-      setMessages((prev) => [...prev, userMsg]);
+      setMessages((prev) => [...prev, userMsg].slice(-50));
       setInput("");
       setAttachedQuote(null);
       setIsSending(true);
@@ -292,7 +320,7 @@ export default function EmaChatWidget() {
           text: res.reply,
           sources: res.sources,
         };
-        setMessages((prev) => [...prev, assistantMsg]);
+        setMessages((prev) => [...prev, assistantMsg].slice(-50));
       } catch (err) {
         if (controller.signal.aborted || sessionGenerationRef.current !== requestGen) {
           return;
@@ -328,7 +356,7 @@ export default function EmaChatWidget() {
     return null;
   }
 
-  const panelWidth = getEffectiveWidth(isExpanded, customWidth);
+  const panelWidth = getEffectiveWidth(isExpanded, customWidth, viewport.vw, viewport.vh);
 
   const greetingText = activeArticle
     ? `Hi! I'm Ema, your AI & tech reading assistant. Ask me anything about "${activeArticle.title}", other Nexora stories, or any topic beyond.`
@@ -370,7 +398,7 @@ export default function EmaChatWidget() {
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             style={{ left: position.x, top: position.y, width: panelWidth }}
-            className={`fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0B0F1A] text-slate-100 shadow-2xl shadow-black/60 ${
+            className={`fixed z-50 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0B0F1A] text-slate-100 shadow-2xl shadow-black/60 ${
               isExpanded ? "h-[88vh]" : "h-[min(720px,calc(100vh-100px))]"
             } ${isResizing ? "transition-none" : "transition-[width,height] duration-200"} ${
               isDragging || isResizing ? "select-none ring-2 ring-[#3D5AFE]/70" : ""
@@ -508,7 +536,10 @@ export default function EmaChatWidget() {
             </div>
 
             {/* Message List */}
-            <div className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5">
+            <div
+              ref={messagesAreaRef}
+              className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5"
+            >
               {/* Greeting bubble */}
               <div className="max-w-[88%] rounded-2xl border border-slate-800 bg-black px-4 py-3 text-sm leading-relaxed text-slate-200">
                 {greetingText}
@@ -675,6 +706,7 @@ export default function EmaChatWidget() {
           </motion.section>
         )}
       </AnimatePresence>
+      {isOpen && <HighlightAskPill containerRef={messagesAreaRef} />}
     </>
   );
 }

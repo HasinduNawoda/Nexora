@@ -12,6 +12,11 @@ const MIN_SELECTION_LENGTH = 3;
 const MAX_SELECTION_LENGTH = 2000;
 const HORIZONTAL_PADDING = 80;
 
+function isInsideInteractiveElement(node: Node | null): boolean {
+  const el = node instanceof Element ? node : node?.parentElement;
+  return Boolean(el?.closest("button, a, input, textarea, [data-no-ask-pill='true']"));
+}
+
 export default function HighlightAskPill({
   containerRef,
 }: {
@@ -39,12 +44,15 @@ export default function HighlightAskPill({
     const anchorNode = selection.anchorNode;
     const focusNode = selection.focusNode;
 
-    // Only show the pill when the selection originates inside the article container.
+    // Only show the pill when the selection originates inside the target container
+    // and not inside interactive controls (buttons, source links, inputs).
     if (
       !anchorNode ||
       !focusNode ||
       !container.contains(anchorNode) ||
-      !container.contains(focusNode)
+      !container.contains(focusNode) ||
+      isInsideInteractiveElement(anchorNode) ||
+      isInsideInteractiveElement(focusNode)
     ) {
       setPill(null);
       return;
@@ -56,7 +64,11 @@ export default function HighlightAskPill({
       return;
     }
 
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
+    const containerRect = container.getBoundingClientRect();
+    if (
+      rect.bottom < Math.max(0, containerRect.top) ||
+      rect.top > Math.min(window.innerHeight, containerRect.bottom)
+    ) {
       setPill(null);
       return;
     }
@@ -77,6 +89,7 @@ export default function HighlightAskPill({
 
   useEffect(() => {
     let timer: number | null = null;
+    const container = containerRef.current;
 
     const scheduleRead = () => {
       if (timer !== null) window.clearTimeout(timer);
@@ -103,6 +116,7 @@ export default function HighlightAskPill({
     document.addEventListener("keydown", handleKeyDown);
     window.addEventListener("scroll", readSelection, { passive: true });
     window.addEventListener("resize", readSelection);
+    container?.addEventListener("scroll", readSelection, { passive: true });
 
     return () => {
       if (timer !== null) window.clearTimeout(timer);
@@ -113,8 +127,9 @@ export default function HighlightAskPill({
       document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", readSelection);
       window.removeEventListener("resize", readSelection);
+      container?.removeEventListener("scroll", readSelection);
     };
-  }, [readSelection]);
+  }, [containerRef, readSelection]);
 
   const handleAskClick = () => {
     if (!pill) return;
@@ -129,7 +144,7 @@ export default function HighlightAskPill({
         <div
           key="highlight-ask-ema-anchor"
           style={{ left: pill.x, top: pill.y }}
-          className="fixed z-40 -translate-x-1/2"
+          className="fixed z-[60] -translate-x-1/2"
         >
           <motion.button
             type="button"
@@ -139,7 +154,7 @@ export default function HighlightAskPill({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.96 }}
             transition={{ duration: 0.14, ease: "easeOut" }}
-            className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-medium text-[#0B0F1A] shadow-lg shadow-slate-900/15 ring-1 ring-slate-200/90 transition-colors hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-medium text-[#0B0F1A] shadow-lg shadow-slate-900/20 ring-1 ring-slate-200/90 transition-colors hover:bg-slate-50"
           >
             <svg
               viewBox="0 0 24 24"
