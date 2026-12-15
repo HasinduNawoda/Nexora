@@ -96,3 +96,37 @@ export interface AdminUser {
   username: string;
   token: string;
 }
+
+export type ChatSourceType = "CURRENT_ARTICLE" | "NEXORA_ARTICLE" | "WEB";
+
+export interface ChatSource {
+  type: ChatSourceType;
+  title: string;
+  url: string;
+}
+
+export interface ChatHistoryItem {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface ChatRequest {
+  message: string;
+  articleSlug?: string;
+  highlightedText?: string;
+  history: ChatHistoryItem[];
+}
+
+export interface ChatResponse {
+  reply: string;
+  sources: ChatSource[];
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  highlightedText?: string;
+  sources?: ChatSource[];
+  isError?: boolean;
+}

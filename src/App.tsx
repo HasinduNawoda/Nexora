@@ -13,6 +13,8 @@ import ArticleList from "./pages/admin/ArticleList";
 import ArticleEditor from "./pages/admin/ArticleEditor";
 import CategoryManager from "./pages/admin/CategoryManager";
 import { getAuthToken } from "./lib/api";
+import { EmaProvider } from "./lib/emaContext";
+import EmaChatWidget from "./components/chat/EmaChatWidget";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = getAuthToken();
@@ -22,6 +24,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <EmaProvider>
       <ScrollToTop />
       <Routes>
         {/* Public */}
@@ -45,6 +48,8 @@ export default function App() {
         <Route path="/admin/categories" element={<ProtectedRoute><CategoryManager /></ProtectedRoute>} />
         <Route path="/admin/news-feed" element={<ProtectedRoute><NewsFeed /></ProtectedRoute>} />
       </Routes>
+      <EmaChatWidget />
+      </EmaProvider>
     </BrowserRouter>
   );
 }

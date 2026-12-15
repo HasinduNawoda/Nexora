@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Article, CategoryFilter } from "../types";
 import { getArticleBySlug, useArticles } from "../lib/store";
@@ -8,6 +8,8 @@ import Footer from "../components/Footer";
 import Tag from "../components/Tag";
 import ArticleBody from "../components/ArticleBody";
 import loadingGif from "../assets/loading.gif";
+import { useEma } from "../lib/useEma";
+import HighlightAskPill from "../components/chat/HighlightAskPill";
 
 export default function ArticlePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -40,6 +42,18 @@ export default function ArticlePage() {
     }
     document.title = article ? `${article.metaTitle || article.title} — Nexora` : "Article not found — Nexora";
   }, [article, loading]);
+
+  const { setActiveArticle } = useEma();
+  const articleContentRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (article?.slug && article.status !== "DRAFT") {
+      setActiveArticle({ slug: article.slug, title: article.title });
+    } else {
+      setActiveArticle(null);
+    }
+    return () => setActiveArticle(null);
+  }, [article?.slug, article?.title, article?.status, setActiveArticle]);
 
   const [query, setQuery] = useState("");
 
@@ -130,6 +144,7 @@ export default function ArticlePage() {
           ))}
         </div>
 
+        <article ref={articleContentRef}>
         <h1 className="mb-4 font-display text-3xl font-bold leading-tight text-[#0B0F1A] sm:text-4xl">
           {article.title}
         </h1>
@@ -145,6 +160,8 @@ export default function ArticlePage() {
         </div>
 
         <ArticleBody blocks={article.content} />
+        </article>
+        <HighlightAskPill containerRef={articleContentRef} />
       </main>
 
       <Footer />
