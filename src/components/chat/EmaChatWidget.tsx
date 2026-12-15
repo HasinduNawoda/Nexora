@@ -359,7 +359,7 @@ export default function EmaChatWidget() {
         <EmaMascot size={76} isOpen={isOpen} trackCursor={!isOpen} />
       </motion.button>
 
-      {/* Draggable, horizontally resizable floating chat window */}
+      {/* Dark Nexora-branded draggable, horizontally resizable floating chat window */}
       <AnimatePresence>
         {isOpen && (
           <motion.section
@@ -370,10 +370,10 @@ export default function EmaChatWidget() {
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             style={{ left: position.x, top: position.y, width: panelWidth }}
-            className={`fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200/95 bg-[#F7F8FA] text-[#0B0F1A] shadow-2xl shadow-slate-900/15 ${
+            className={`fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0B0F1A] text-slate-100 shadow-2xl shadow-black/60 ${
               isExpanded ? "h-[88vh]" : "h-[min(720px,calc(100vh-100px))]"
             } ${isResizing ? "transition-none" : "transition-[width,height] duration-200"} ${
-              isDragging || isResizing ? "select-none ring-2 ring-[#3D5AFE]/50" : ""
+              isDragging || isResizing ? "select-none ring-2 ring-[#3D5AFE]/70" : ""
             }`}
           >
             {/* Left-edge manual horizontal resize handle */}
@@ -388,7 +388,7 @@ export default function EmaChatWidget() {
               onPointerCancel={handleResizePointerUp}
               className="group absolute top-14 bottom-4 left-0 z-20 flex w-2 cursor-ew-resize items-center justify-center"
             >
-              <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-[#3D5AFE]/60" />
+              <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-[#3D5AFE]" />
             </div>
 
             {/* Right-edge manual horizontal resize handle */}
@@ -403,7 +403,7 @@ export default function EmaChatWidget() {
               onPointerCancel={handleResizePointerUp}
               className="group absolute top-14 right-0 bottom-4 z-20 flex w-2 cursor-ew-resize items-center justify-center"
             >
-              <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-[#3D5AFE]/60" />
+              <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-[#3D5AFE]" />
             </div>
 
             {/* Draggable Header */}
@@ -414,7 +414,7 @@ export default function EmaChatWidget() {
               onPointerCancel={handleHeaderPointerUp}
               onDoubleClick={resetPositionAndSize}
               title="Drag to move • Double-click to reset position & width"
-              className={`flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur ${
+              className={`flex items-center justify-between gap-3 border-b border-slate-800 bg-[#0F1629] px-4 py-2.5 ${
                 isDragging ? "cursor-grabbing" : "cursor-grab"
               }`}
             >
@@ -425,19 +425,19 @@ export default function EmaChatWidget() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold tracking-tight text-[#0B0F1A]">
+                    <span className="font-display text-sm font-bold tracking-tight text-white">
                       Ema
                     </span>
-                    <span className="rounded-full border border-[#3D5AFE]/25 bg-[#3D5AFE]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-[#3D5AFE]">
+                    <span className="rounded-full border border-[#3D5AFE]/40 bg-gradient-to-r from-[#0EA5E9]/20 via-[#3D5AFE]/20 to-[#7C3AED]/20 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-sky-300">
                       AI Assist
                     </span>
                   </div>
-                  <p className="truncate font-mono text-[11px] text-slate-500">{subtitleText}</p>
+                  <p className="truncate font-mono text-[11px] text-slate-400">{subtitleText}</p>
                 </div>
               </div>
 
               {/* Center: Subtle 6-dot horizontal grip */}
-              <div className="hidden sm:flex items-center justify-center text-slate-300" aria-hidden="true">
+              <div className="hidden sm:flex items-center justify-center text-slate-500" aria-hidden="true">
                 <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
                   <circle cx="4" cy="3" r="1.4" />
                   <circle cx="10" cy="3" r="1.4" />
@@ -455,7 +455,7 @@ export default function EmaChatWidget() {
                   onClick={resetPositionAndSize}
                   title="Reset position & width"
                   aria-label="Reset window position and width"
-                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0B0F1A]"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
                     <path
@@ -471,7 +471,7 @@ export default function EmaChatWidget() {
                   onClick={handleToggleExpand}
                   title={isExpanded ? "Restore size" : "Expand window"}
                   aria-label={isExpanded ? "Restore size" : "Expand window"}
-                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0B0F1A]"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
                 >
                   {isExpanded ? (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
@@ -498,7 +498,7 @@ export default function EmaChatWidget() {
                   onClick={closeChat}
                   title="Close"
                   aria-label="Close Ema chat"
-                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0B0F1A]"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M6 18L18 6M6 6l12 12" />
@@ -508,9 +508,9 @@ export default function EmaChatWidget() {
             </div>
 
             {/* Message List */}
-            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5">
               {/* Greeting bubble */}
-              <div className="max-w-[88%] rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs">
+              <div className="max-w-[88%] rounded-2xl border border-slate-800 bg-[#131C31] px-4 py-3 text-sm leading-relaxed text-slate-200">
                 {greetingText}
               </div>
 
@@ -522,7 +522,7 @@ export default function EmaChatWidget() {
                       key={prompt}
                       type="button"
                       onClick={() => void sendMessage(prompt)}
-                      className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-2xs transition-colors hover:border-[#3D5AFE]/50 hover:text-[#3D5AFE]"
+                      className="cursor-pointer rounded-full border border-slate-700/80 bg-[#131C31] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#3D5AFE]/70 hover:text-sky-300"
                     >
                       {prompt}
                     </button>
@@ -534,26 +534,26 @@ export default function EmaChatWidget() {
               {messages.map((msg) =>
                 msg.role === "user" ? (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[85%] space-y-1.5 rounded-2xl bg-gradient-to-br from-[#3D5AFE] to-[#4F46E5] px-4 py-2.5 text-sm text-white shadow-sm">
+                    <div className="max-w-[85%] min-w-0 space-y-1.5 rounded-2xl bg-gradient-to-br from-[#0EA5E9] via-[#3D5AFE] to-[#7C3AED] px-4 py-2.5 text-sm text-white shadow-md shadow-[#3D5AFE]/20">
                       {msg.highlightedText && (
-                        <div className="rounded-lg border border-white/25 bg-black/15 px-2.5 py-1.5 text-xs italic text-indigo-50">
+                        <div className="rounded-lg border border-white/25 bg-black/20 px-2.5 py-1.5 text-xs italic text-sky-50 break-words">
                           “{truncateText(msg.highlightedText, 180)}”
                         </div>
                       )}
-                      <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                      <p className="whitespace-pre-wrap break-words leading-relaxed">{msg.text}</p>
                     </div>
                   </div>
                 ) : (
                   <div key={msg.id} className="flex justify-start">
                     <div
-                      className={`max-w-[90%] rounded-2xl border px-4 py-3 shadow-xs ${
+                      className={`max-w-[90%] min-w-0 overflow-hidden rounded-2xl border px-4 py-3 ${
                         msg.isError
-                          ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-slate-200 bg-white text-slate-700"
+                          ? "border-rose-500/40 bg-rose-950/40 text-rose-200"
+                          : "border-slate-800 bg-[#131C31] text-slate-200"
                       }`}
                     >
                       {msg.isError ? (
-                        <p className="text-sm leading-relaxed">{msg.text}</p>
+                        <p className="break-words text-sm leading-relaxed">{msg.text}</p>
                       ) : (
                         <MarkdownText text={msg.text} />
                       )}
@@ -569,10 +569,10 @@ export default function EmaChatWidget() {
               {/* Typing indicator */}
               {isSending && (
                 <div className="flex justify-start">
-                  <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-xs">
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE] [animation-delay:-0.2s]" />
+                  <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-800 bg-[#131C31] px-4 py-3 text-xs text-slate-400">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0EA5E9] [animation-delay:-0.2s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE] [animation-delay:-0.1s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7C3AED]" />
                     <span className="ml-1.5">Ema is thinking…</span>
                   </div>
                 </div>
@@ -583,19 +583,19 @@ export default function EmaChatWidget() {
 
             {/* Attached Quote Bar + Quick Action Chips */}
             {attachedQuote && (
-              <div className="border-t border-slate-200 bg-white/90 px-4 py-2.5">
+              <div className="border-t border-slate-800 bg-[#0F1629] px-4 py-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 border-l-2 border-[#3D5AFE] pl-2.5">
-                    <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#3D5AFE]">
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-sky-300">
                       Highlighted excerpt
                     </p>
-                    <p className="line-clamp-2 text-xs text-slate-600">“{attachedQuote}”</p>
+                    <p className="line-clamp-2 text-xs text-slate-300">“{attachedQuote}”</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAttachedQuote(null)}
                     aria-label="Remove highlighted excerpt"
-                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-[#0B0F1A]"
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-3.5 w-3.5">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -607,7 +607,7 @@ export default function EmaChatWidget() {
                     type="button"
                     disabled={isSending}
                     onClick={() => void sendMessage("Explain this clearly in simple terms.", attachedQuote)}
-                    className="cursor-pointer rounded-full border border-[#3D5AFE]/30 bg-[#3D5AFE]/10 px-3 py-1 text-xs font-medium text-[#3D5AFE] transition-colors hover:bg-[#3D5AFE]/15 disabled:opacity-50"
+                    className="cursor-pointer rounded-full border border-[#3D5AFE]/40 bg-[#3D5AFE]/15 px-3 py-1 text-xs font-medium text-sky-200 transition-colors hover:bg-[#3D5AFE]/25 disabled:opacity-50"
                   >
                     Explain
                   </button>
@@ -620,7 +620,7 @@ export default function EmaChatWidget() {
                         attachedQuote
                       )
                     }
-                    className="cursor-pointer rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-700 transition-colors hover:bg-violet-500/15 disabled:opacity-50"
+                    className="cursor-pointer rounded-full border border-violet-500/40 bg-violet-500/15 px-3 py-1 text-xs font-medium text-violet-200 transition-colors hover:bg-violet-500/25 disabled:opacity-50"
                   >
                     Verify &amp; Search
                   </button>
@@ -629,7 +629,7 @@ export default function EmaChatWidget() {
             )}
 
             {/* Input Footer */}
-            <form onSubmit={handleSubmit} className="border-t border-slate-200 bg-white px-4 py-3">
+            <form onSubmit={handleSubmit} className="border-t border-slate-800 bg-[#0F1629] px-4 py-3">
               <div className="flex items-center gap-2">
                 {messages.length > 0 && (
                   <button
@@ -637,7 +637,7 @@ export default function EmaChatWidget() {
                     onClick={handleResetConversation}
                     title="Clear current session chat"
                     aria-label="Clear current session chat"
-                    className="shrink-0 cursor-pointer rounded-xl border border-slate-200 bg-[#F7F8FA] px-2.5 py-2.5 font-mono text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-[#0B0F1A]"
+                    className="shrink-0 cursor-pointer rounded-xl border border-slate-700/80 bg-[#131C31] px-2.5 py-2.5 font-mono text-xs text-slate-300 transition-colors hover:border-slate-600 hover:text-white"
                   >
                     New
                   </button>
@@ -653,13 +653,13 @@ export default function EmaChatWidget() {
                       ? "Ask Ema about this article or anything else..."
                       : "Ask Ema about AI, tech news, or anything..."
                   }
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-[#F7F8FA] px-3.5 py-2.5 text-sm text-[#0B0F1A] placeholder-slate-400 outline-none transition-colors focus:border-[#3D5AFE] focus:bg-white focus:ring-2 focus:ring-[#3D5AFE]/15"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-[#0B0F1A] px-3.5 py-2.5 text-sm text-white placeholder-slate-400 outline-none transition-colors focus:border-[#3D5AFE] focus:ring-2 focus:ring-[#3D5AFE]/25"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || isSending}
                   aria-label="Send message"
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#0B0F1A] text-white transition-colors hover:bg-[#3D5AFE] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-[#0EA5E9] via-[#3D5AFE] to-[#7C3AED] text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
                     <path
@@ -681,21 +681,21 @@ export default function EmaChatWidget() {
 
 function SourceList({ sources }: { sources: ChatSource[] }) {
   return (
-    <div className="mt-3 border-t border-slate-100 pt-2.5">
+    <div className="mt-3 min-w-0 border-t border-slate-800 pt-2.5">
       <p className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">Sources</p>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex min-w-0 flex-wrap gap-1.5">
         {sources.map((src, idx) => {
           const badge =
             src.type === "CURRENT_ARTICLE"
-              ? { label: "This article", cls: "bg-[#3D5AFE]/10 text-[#3D5AFE] border-[#3D5AFE]/25" }
+              ? { label: "This article", cls: "bg-[#3D5AFE]/15 text-sky-300 border-[#3D5AFE]/35" }
               : src.type === "NEXORA_ARTICLE"
-                ? { label: "Nexora", cls: "bg-violet-500/10 text-violet-700 border-violet-500/25" }
-                : { label: "Web", cls: "bg-sky-500/10 text-sky-700 border-sky-500/25" };
+                ? { label: "Nexora", cls: "bg-violet-500/15 text-violet-300 border-violet-500/35" }
+                : { label: "Web", cls: "bg-sky-500/15 text-sky-300 border-sky-500/35" };
 
           const content = (
             <>
-              <span className="font-semibold">{badge.label}:</span>
-              <span className="max-w-[210px] truncate">{src.title}</span>
+              <span className="shrink-0 font-semibold">{badge.label}:</span>
+              <span className="min-w-0 truncate">{src.title}</span>
             </>
           );
 
@@ -706,7 +706,8 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
                 href={src.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-80 ${badge.cls}`}
+                title={`${badge.label}: ${src.title}`}
+                className={`inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-85 ${badge.cls}`}
               >
                 {content}
               </a>
@@ -717,7 +718,8 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
             <Link
               key={`${src.url}-${idx}`}
               to={src.url}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-80 ${badge.cls}`}
+              title={`${badge.label}: ${src.title}`}
+              className={`inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-85 ${badge.cls}`}
             >
               {content}
             </Link>

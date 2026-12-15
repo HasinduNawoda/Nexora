@@ -13,7 +13,7 @@ function renderInline(text: string): React.ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-[#0B0F1A]">
+        <strong key={idx} className="font-semibold text-white">
           {part.slice(2, -2)}
         </strong>
       );
@@ -22,7 +22,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded border border-slate-200/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[12px] text-[#3D5AFE]"
+          className="rounded border border-slate-700/80 bg-slate-800/90 px-1.5 py-0.5 font-mono text-[12px] text-sky-300"
         >
           {part.slice(1, -1)}
         </code>
@@ -36,7 +36,7 @@ function renderInline(text: string): React.ReactNode[] {
           href={linkMatch[2]}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-[#3D5AFE] underline decoration-[#3D5AFE]/40 underline-offset-2 hover:text-[#2a45db]"
+          className="break-all font-medium text-sky-400 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-300"
         >
           {linkMatch[1]}
         </a>
@@ -54,9 +54,9 @@ export default function MarkdownText({ text }: { text: string }) {
   const flushList = (keyPrefix: number) => {
     if (listItems.length === 0) return;
     elements.push(
-      <ul key={`list-${keyPrefix}`} className="my-1.5 list-disc space-y-1 pl-5 text-slate-700">
+      <ul key={`list-${keyPrefix}`} className="my-1.5 list-disc space-y-1 pl-5 text-slate-200">
         {listItems.map((item, i) => (
-          <li key={i} className="leading-relaxed">
+          <li key={i} className="leading-relaxed break-words">
             {renderInline(item)}
           </li>
         ))}
@@ -87,7 +87,7 @@ export default function MarkdownText({ text }: { text: string }) {
 
     if (line.startsWith("### ")) {
       elements.push(
-        <h4 key={index} className="mt-2 mb-1 font-display text-sm font-bold text-[#0B0F1A]">
+        <h4 key={index} className="mt-2 mb-1 font-display text-sm font-bold text-white break-words">
           {renderInline(line.slice(4))}
         </h4>
       );
@@ -95,7 +95,7 @@ export default function MarkdownText({ text }: { text: string }) {
     }
 
     elements.push(
-      <p key={index} className="leading-relaxed text-slate-700">
+      <p key={index} className="leading-relaxed text-slate-200 break-words">
         {renderInline(line)}
       </p>
     );
@@ -103,5 +103,5 @@ export default function MarkdownText({ text }: { text: string }) {
 
   flushList(lines.length);
 
-  return <div className="space-y-2 text-[13.5px] sm:text-sm">{elements}</div>;
+  return <div className="min-w-0 space-y-2 text-[13.5px] sm:text-sm">{elements}</div>;
 }
