@@ -9,8 +9,9 @@ import type { ChatMessage, ChatSource } from "../../types";
 
 const DEFAULT_POS = { x: 24, y: 96 };
 const VIEWPORT_PADDING = 12;
+const MIN_PANEL_WIDTH = 340;
 
-function getPanelDimensions(expanded: boolean) {
+function getDefaultPanelDimensions(expanded: boolean) {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
 
@@ -26,10 +27,19 @@ function getPanelDimensions(expanded: boolean) {
   };
 }
 
-function clampPosition(x: number, y: number, expanded: boolean) {
+function getEffectiveWidth(expanded: boolean, customWidth: number | null) {
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const maxAllowed = Math.max(280, vw - VIEWPORT_PADDING * 2);
+  const minAllowed = Math.min(MIN_PANEL_WIDTH, maxAllowed);
+  const raw = customWidth ?? getDefaultPanelDimensions(expanded).width;
+  return Math.min(Math.max(raw, minAllowed), maxAllowed);
+}
+
+function clampPosition(x: number, y: number, expanded: boolean, customWidth: number | null) {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const { width, height } = getPanelDimensions(expanded);
+  const width = getEffectiveWidth(expanded, customWidth);
+  const { height } = getDefaultPanelDimensions(expanded);
 
   const maxX = Math.max(VIEWPORT_PADDING, vw - width - VIEWPORT_PADDING);
   const maxY = Math.max(VIEWPORT_PADDING, vh - height - VIEWPORT_PADDING);
@@ -63,8 +73,12 @@ export default function EmaChatWidget() {
   } = useEma();
 
   const [isExpanded, setIsExpanded] = useState(false);
-  const [position, setPosition] = useState(() => clampPosition(DEFAULT_POS.x, DEFAULT_POS.y, false));
+  const [customWidth, setCustomWidth] = useState<number | null>(null);
+  const [position, setPosition] = useState(() =>
+    clampPosition(DEFAULT_POS.x, DEFAULT_POS.y, false, null)
+  );
   const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
 
@@ -75,6 +89,15 @@ export default function EmaChatWidget() {
     originX: number;
     originY: number;
   } | null>(null);
+
+  const resizeStateRef = useRef<{
+    pointerId: number;
+    edge: "left" | "right";
+    startClientX: number;
+    startWidth: number;
+    startPosX: number;
+  } | null>(null);
+
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -94,18 +117,35 @@ export default function EmaChatWidget() {
     };
   }, []);
 
-  const resetPosition = useCallback(() => {
-    setPosition(clampPosition(DEFAULT_POS.x, DEFAULT_POS.y, isExpanded));
+  const resetPositionAndSize = useCallback(() => {
+    setCustomWidth(null);
+    setPosition(clampPosition(DEFAULT_POS.x, DEFAULT_POS.y, isExpanded, null));
   }, [isExpanded]);
 
-  // Clamp position when window resizes or expanded state toggles.
+  const handleToggleExpand = useCallback(() => {
+    setIsExpanded((prev) => {
+      const next = !prev;
+      setCustomWidth(null);
+      setPosition((pos) => clampPosition(pos.x, pos.y, next, null));
+      return next;
+    });
+  }, []);
+
+  // Clamp position & custom width when window resizes or expanded state changes.
   useEffect(() => {
-    setPosition((prev) => clampPosition(prev.x, prev.y, isExpanded));
-  }, [isExpanded]);
+    setCustomWidth((prevWidth) =>
+      prevWidth !== null ? getEffectiveWidth(isExpanded, prevWidth) : null
+    );
+    setPosition((prev) => clampPosition(prev.x, prev.y, isExpanded, customWidth));
+  }, [isExpanded, customWidth]);
 
   useEffect(() => {
     const onResize = () => {
-      setPosition((prev) => clampPosition(prev.x, prev.y, isExpanded));
+      setCustomWidth((prevWidth) => {
+        const nextWidth = prevWidth !== null ? getEffectiveWidth(isExpanded, prevWidth) : null;
+        setPosition((prevPos) => clampPosition(prevPos.x, prevPos.y, isExpanded, nextWidth));
+        return nextWidth;
+      });
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -146,7 +186,7 @@ export default function EmaChatWidget() {
     if (!drag || drag.pointerId !== e.pointerId) return;
     const nextX = drag.originX + (e.clientX - drag.startX);
     const nextY = drag.originY + (e.clientY - drag.startY);
-    setPosition(clampPosition(nextX, nextY, isExpanded));
+    setPosition(clampPosition(nextX, nextY, isExpanded, customWidth));
   };
 
   const handleHeaderPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -157,6 +197,52 @@ export default function EmaChatWidget() {
     }
     dragStateRef.current = null;
     setIsDragging(false);
+  };
+
+  const handleResizePointerDown =
+    (edge: "left" | "right") => (e: React.PointerEvent<HTMLDivElement>) => {
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      resizeStateRef.current = {
+        pointerId: e.pointerId,
+        edge,
+        startClientX: e.clientX,
+        startWidth: getEffectiveWidth(isExpanded, customWidth),
+        startPosX: position.x,
+      };
+      setIsResizing(true);
+    };
+
+  const handleResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const resize = resizeStateRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+
+    const vw = window.innerWidth;
+    const minW = Math.min(MIN_PANEL_WIDTH, Math.max(280, vw - VIEWPORT_PADDING * 2));
+    const delta = e.clientX - resize.startClientX;
+
+    if (resize.edge === "right") {
+      const maxW = Math.max(minW, vw - resize.startPosX - VIEWPORT_PADDING);
+      const nextWidth = Math.min(Math.max(resize.startWidth + delta, minW), maxW);
+      setCustomWidth(nextWidth);
+    } else {
+      const rightEdge = resize.startPosX + resize.startWidth;
+      const maxW = Math.max(minW, rightEdge - VIEWPORT_PADDING);
+      const nextWidth = Math.min(Math.max(resize.startWidth - delta, minW), maxW);
+      const nextX = rightEdge - nextWidth;
+      setCustomWidth(nextWidth);
+      setPosition((prev) => ({ ...prev, x: nextX }));
+    }
+  };
+
+  const handleResizePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const resize = resizeStateRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    resizeStateRef.current = null;
+    setIsResizing(false);
   };
 
   const sendMessage = useCallback(
@@ -242,6 +328,8 @@ export default function EmaChatWidget() {
     return null;
   }
 
+  const panelWidth = getEffectiveWidth(isExpanded, customWidth);
+
   const greetingText = activeArticle
     ? `Hi! I'm Ema, your AI & tech reading assistant. Ask me anything about "${activeArticle.title}", other Nexora stories, or any topic beyond.`
     : "Hi! I'm Ema, your AI & tech news assistant. Ask me about Nexora's articles or any AI & technology question — I'll cite where every answer comes from.";
@@ -271,7 +359,7 @@ export default function EmaChatWidget() {
         <EmaMascot size={76} isOpen={isOpen} trackCursor={!isOpen} />
       </motion.button>
 
-      {/* Draggable, resizable floating chat window */}
+      {/* Draggable, horizontally resizable floating chat window */}
       <AnimatePresence>
         {isOpen && (
           <motion.section
@@ -281,22 +369,52 @@ export default function EmaChatWidget() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            style={{ left: position.x, top: position.y }}
-            className={`fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-700/70 bg-[#0A111E] text-slate-100 shadow-2xl shadow-black/60 transition-[width,height] duration-200 ${
-              isExpanded
-                ? "h-[88vh] w-[min(94vw,1040px)]"
-                : "h-[min(720px,calc(100vh-100px))] w-[min(92vw,680px)]"
-            } ${isDragging ? "select-none ring-2 ring-teal-400/70" : ""}`}
+            style={{ left: position.x, top: position.y, width: panelWidth }}
+            className={`fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200/95 bg-[#F7F8FA] text-[#0B0F1A] shadow-2xl shadow-slate-900/15 ${
+              isExpanded ? "h-[88vh]" : "h-[min(720px,calc(100vh-100px))]"
+            } ${isResizing ? "transition-none" : "transition-[width,height] duration-200"} ${
+              isDragging || isResizing ? "select-none ring-2 ring-[#3D5AFE]/50" : ""
+            }`}
           >
+            {/* Left-edge manual horizontal resize handle */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize chat width from left edge"
+              title="Drag to resize width"
+              onPointerDown={handleResizePointerDown("left")}
+              onPointerMove={handleResizePointerMove}
+              onPointerUp={handleResizePointerUp}
+              onPointerCancel={handleResizePointerUp}
+              className="group absolute top-14 bottom-4 left-0 z-20 flex w-2 cursor-ew-resize items-center justify-center"
+            >
+              <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-[#3D5AFE]/60" />
+            </div>
+
+            {/* Right-edge manual horizontal resize handle */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize chat width from right edge"
+              title="Drag to resize width"
+              onPointerDown={handleResizePointerDown("right")}
+              onPointerMove={handleResizePointerMove}
+              onPointerUp={handleResizePointerUp}
+              onPointerCancel={handleResizePointerUp}
+              className="group absolute top-14 right-0 bottom-4 z-20 flex w-2 cursor-ew-resize items-center justify-center"
+            >
+              <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-[#3D5AFE]/60" />
+            </div>
+
             {/* Draggable Header */}
             <div
               onPointerDown={handleHeaderPointerDown}
               onPointerMove={handleHeaderPointerMove}
               onPointerUp={handleHeaderPointerUp}
               onPointerCancel={handleHeaderPointerUp}
-              onDoubleClick={resetPosition}
-              title="Drag to move • Double-click to reset position"
-              className={`flex items-center justify-between gap-3 border-b border-slate-800/90 bg-[#0D1627] px-4 py-2.5 ${
+              onDoubleClick={resetPositionAndSize}
+              title="Drag to move • Double-click to reset position & width"
+              className={`flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur ${
                 isDragging ? "cursor-grabbing" : "cursor-grab"
               }`}
             >
@@ -307,17 +425,19 @@ export default function EmaChatWidget() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold tracking-tight text-white">Ema</span>
-                    <span className="rounded-md border border-teal-500/30 bg-teal-500/15 px-1.5 py-0.5 text-[11px] font-medium text-teal-300">
+                    <span className="font-display text-sm font-bold tracking-tight text-[#0B0F1A]">
+                      Ema
+                    </span>
+                    <span className="rounded-full border border-[#3D5AFE]/25 bg-[#3D5AFE]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-[#3D5AFE]">
                       AI Assist
                     </span>
                   </div>
-                  <p className="truncate text-xs text-slate-400">{subtitleText}</p>
+                  <p className="truncate font-mono text-[11px] text-slate-500">{subtitleText}</p>
                 </div>
               </div>
 
               {/* Center: Subtle 6-dot horizontal grip */}
-              <div className="hidden sm:flex items-center justify-center text-slate-500" aria-hidden="true">
+              <div className="hidden sm:flex items-center justify-center text-slate-300" aria-hidden="true">
                 <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
                   <circle cx="4" cy="3" r="1.4" />
                   <circle cx="10" cy="3" r="1.4" />
@@ -328,14 +448,14 @@ export default function EmaChatWidget() {
                 </svg>
               </div>
 
-              {/* Right: Reset position, Expand/Collapse, Close */}
+              {/* Right: Reset position & width, Expand/Collapse, Close */}
               <div className="flex shrink-0 items-center gap-1" data-no-drag="true">
                 <button
                   type="button"
-                  onClick={resetPosition}
-                  title="Reset window position"
-                  aria-label="Reset window position"
-                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                  onClick={resetPositionAndSize}
+                  title="Reset position & width"
+                  aria-label="Reset window position and width"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0B0F1A]"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
                     <path
@@ -348,10 +468,10 @@ export default function EmaChatWidget() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsExpanded((prev) => !prev)}
+                  onClick={handleToggleExpand}
                   title={isExpanded ? "Restore size" : "Expand window"}
                   aria-label={isExpanded ? "Restore size" : "Expand window"}
-                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0B0F1A]"
                 >
                   {isExpanded ? (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
@@ -378,7 +498,7 @@ export default function EmaChatWidget() {
                   onClick={closeChat}
                   title="Close"
                   aria-label="Close Ema chat"
-                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0B0F1A]"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M6 18L18 6M6 6l12 12" />
@@ -390,7 +510,7 @@ export default function EmaChatWidget() {
             {/* Message List */}
             <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
               {/* Greeting bubble */}
-              <div className="max-w-[88%] rounded-2xl border border-slate-700/60 bg-[#172133] px-4 py-3 text-sm leading-relaxed text-slate-200">
+              <div className="max-w-[88%] rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-xs">
                 {greetingText}
               </div>
 
@@ -402,7 +522,7 @@ export default function EmaChatWidget() {
                       key={prompt}
                       type="button"
                       onClick={() => void sendMessage(prompt)}
-                      className="rounded-full border border-slate-700/80 bg-[#111A2B] px-3 py-1.5 text-xs text-slate-300 transition-colors hover:border-teal-500/50 hover:text-teal-200"
+                      className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-2xs transition-colors hover:border-[#3D5AFE]/50 hover:text-[#3D5AFE]"
                     >
                       {prompt}
                     </button>
@@ -414,9 +534,9 @@ export default function EmaChatWidget() {
               {messages.map((msg) =>
                 msg.role === "user" ? (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[85%] space-y-1.5 rounded-2xl bg-[#0D9488] px-4 py-2.5 text-sm text-white shadow-sm">
+                    <div className="max-w-[85%] space-y-1.5 rounded-2xl bg-gradient-to-br from-[#3D5AFE] to-[#4F46E5] px-4 py-2.5 text-sm text-white shadow-sm">
                       {msg.highlightedText && (
-                        <div className="rounded-lg border border-white/20 bg-black/20 px-2.5 py-1.5 text-xs italic text-teal-50">
+                        <div className="rounded-lg border border-white/25 bg-black/15 px-2.5 py-1.5 text-xs italic text-indigo-50">
                           “{truncateText(msg.highlightedText, 180)}”
                         </div>
                       )}
@@ -426,10 +546,10 @@ export default function EmaChatWidget() {
                 ) : (
                   <div key={msg.id} className="flex justify-start">
                     <div
-                      className={`max-w-[90%] rounded-2xl border px-4 py-3 ${
+                      className={`max-w-[90%] rounded-2xl border px-4 py-3 shadow-xs ${
                         msg.isError
-                          ? "border-rose-500/40 bg-rose-950/35 text-rose-200"
-                          : "border-slate-700/60 bg-[#172133] text-slate-200"
+                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                          : "border-slate-200 bg-white text-slate-700"
                       }`}
                     >
                       {msg.isError ? (
@@ -449,10 +569,10 @@ export default function EmaChatWidget() {
               {/* Typing indicator */}
               {isSending && (
                 <div className="flex justify-start">
-                  <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-700/60 bg-[#172133] px-4 py-3 text-xs text-slate-400">
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-teal-400 [animation-delay:-0.2s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-teal-400 [animation-delay:-0.1s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-teal-400" />
+                  <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-xs">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE] [animation-delay:-0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE] [animation-delay:-0.1s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#3D5AFE]" />
                     <span className="ml-1.5">Ema is thinking…</span>
                   </div>
                 </div>
@@ -463,19 +583,19 @@ export default function EmaChatWidget() {
 
             {/* Attached Quote Bar + Quick Action Chips */}
             {attachedQuote && (
-              <div className="border-t border-slate-800 bg-[#0E1829] px-4 py-2.5">
+              <div className="border-t border-slate-200 bg-white/90 px-4 py-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 border-l-2 border-teal-400 pl-2.5">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-teal-300">
+                  <div className="min-w-0 flex-1 border-l-2 border-[#3D5AFE] pl-2.5">
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#3D5AFE]">
                       Highlighted excerpt
                     </p>
-                    <p className="line-clamp-2 text-xs text-slate-300">“{attachedQuote}”</p>
+                    <p className="line-clamp-2 text-xs text-slate-600">“{attachedQuote}”</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAttachedQuote(null)}
                     aria-label="Remove highlighted excerpt"
-                    className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-[#0B0F1A]"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-3.5 w-3.5">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -487,7 +607,7 @@ export default function EmaChatWidget() {
                     type="button"
                     disabled={isSending}
                     onClick={() => void sendMessage("Explain this clearly in simple terms.", attachedQuote)}
-                    className="rounded-full border border-teal-500/40 bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-200 transition-colors hover:bg-teal-500/25 disabled:opacity-50"
+                    className="cursor-pointer rounded-full border border-[#3D5AFE]/30 bg-[#3D5AFE]/10 px-3 py-1 text-xs font-medium text-[#3D5AFE] transition-colors hover:bg-[#3D5AFE]/15 disabled:opacity-50"
                   >
                     Explain
                   </button>
@@ -500,7 +620,7 @@ export default function EmaChatWidget() {
                         attachedQuote
                       )
                     }
-                    className="rounded-full border border-sky-500/40 bg-sky-500/15 px-3 py-1 text-xs font-medium text-sky-200 transition-colors hover:bg-sky-500/25 disabled:opacity-50"
+                    className="cursor-pointer rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-700 transition-colors hover:bg-violet-500/15 disabled:opacity-50"
                   >
                     Verify &amp; Search
                   </button>
@@ -509,7 +629,7 @@ export default function EmaChatWidget() {
             )}
 
             {/* Input Footer */}
-            <form onSubmit={handleSubmit} className="border-t border-slate-800/90 bg-[#0A111E] px-4 py-3">
+            <form onSubmit={handleSubmit} className="border-t border-slate-200 bg-white px-4 py-3">
               <div className="flex items-center gap-2">
                 {messages.length > 0 && (
                   <button
@@ -517,7 +637,7 @@ export default function EmaChatWidget() {
                     onClick={handleResetConversation}
                     title="Clear current session chat"
                     aria-label="Clear current session chat"
-                    className="shrink-0 rounded-xl border border-slate-700/80 bg-[#111A2B] px-2.5 py-2.5 text-xs text-slate-400 transition-colors hover:border-slate-600 hover:text-white"
+                    className="shrink-0 cursor-pointer rounded-xl border border-slate-200 bg-[#F7F8FA] px-2.5 py-2.5 font-mono text-xs text-slate-600 transition-colors hover:border-slate-300 hover:text-[#0B0F1A]"
                   >
                     New
                   </button>
@@ -533,13 +653,13 @@ export default function EmaChatWidget() {
                       ? "Ask Ema about this article or anything else..."
                       : "Ask Ema about AI, tech news, or anything..."
                   }
-                  className="min-w-0 flex-1 rounded-xl border border-teal-500/40 bg-[#0F1829] px-3.5 py-2.5 text-sm text-white placeholder-slate-400 outline-none transition-colors focus:border-teal-400"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-[#F7F8FA] px-3.5 py-2.5 text-sm text-[#0B0F1A] placeholder-slate-400 outline-none transition-colors focus:border-[#3D5AFE] focus:bg-white focus:ring-2 focus:ring-[#3D5AFE]/15"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || isSending}
                   aria-label="Send message"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-500/20 text-teal-300 transition-colors hover:bg-teal-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#0B0F1A] text-white transition-colors hover:bg-[#3D5AFE] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4">
                     <path
@@ -561,16 +681,16 @@ export default function EmaChatWidget() {
 
 function SourceList({ sources }: { sources: ChatSource[] }) {
   return (
-    <div className="mt-3 border-t border-slate-700/60 pt-2.5">
+    <div className="mt-3 border-t border-slate-100 pt-2.5">
       <p className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">Sources</p>
       <div className="flex flex-wrap gap-1.5">
         {sources.map((src, idx) => {
           const badge =
             src.type === "CURRENT_ARTICLE"
-              ? { label: "This article", cls: "bg-teal-500/15 text-teal-300 border-teal-500/30" }
+              ? { label: "This article", cls: "bg-[#3D5AFE]/10 text-[#3D5AFE] border-[#3D5AFE]/25" }
               : src.type === "NEXORA_ARTICLE"
-                ? { label: "Nexora", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" }
-                : { label: "Web", cls: "bg-sky-500/15 text-sky-300 border-sky-500/30" };
+                ? { label: "Nexora", cls: "bg-violet-500/10 text-violet-700 border-violet-500/25" }
+                : { label: "Web", cls: "bg-sky-500/10 text-sky-700 border-sky-500/25" };
 
           const content = (
             <>
@@ -586,7 +706,7 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
                 href={src.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-85 ${badge.cls}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-80 ${badge.cls}`}
               >
                 {content}
               </a>
@@ -597,7 +717,7 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
             <Link
               key={`${src.url}-${idx}`}
               to={src.url}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-85 ${badge.cls}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-opacity hover:opacity-80 ${badge.cls}`}
             >
               {content}
             </Link>

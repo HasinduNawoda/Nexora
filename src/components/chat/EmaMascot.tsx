@@ -201,8 +201,9 @@ function FallbackEmaSvg({
             <stop offset="100%" stopColor="#0F172A" />
           </linearGradient>
           <linearGradient id="emaRimGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#2DD4BF" />
-            <stop offset="100%" stopColor="#38BDF8" />
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="50%" stopColor="#3D5AFE" />
+            <stop offset="100%" stopColor="#7C3AED" />
           </linearGradient>
         </defs>
         <path
@@ -224,8 +225,8 @@ function FallbackEmaSvg({
         animate={{ scaleY: eyeScaleY }}
         transition={{ duration: 0.09, ease: "easeInOut" }}
       >
-        <ellipse cx="40" cy="57" rx="4.6" ry="6.2" fill="#2DD4BF" />
-        <ellipse cx="60" cy="57" rx="4.6" ry="6.2" fill="#2DD4BF" />
+        <ellipse cx="40" cy="57" rx="4.6" ry="6.2" fill="#3D5AFE" />
+        <ellipse cx="60" cy="57" rx="4.6" ry="6.2" fill="#3D5AFE" />
         <circle cx="41.4" cy="54.8" r="1.5" fill="#ECFEFF" />
         <circle cx="61.4" cy="54.8" r="1.5" fill="#ECFEFF" />
       </motion.svg>
