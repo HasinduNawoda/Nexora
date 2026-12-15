@@ -1,6 +1,6 @@
 import type { ChatRequest, ChatResponse } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL || "";
+const API_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
 
 function extractErrorMessage(rawText: string, status: number): string {
   if (rawText) {
@@ -20,7 +20,7 @@ export async function sendChatMessage(
   payload: ChatRequest,
   signal?: AbortSignal
 ): Promise<ChatResponse> {
-  const res = await fetch(`${API_URL}/api/chat`, {
+  const res = await fetch(`${API_URL}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
