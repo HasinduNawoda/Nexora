@@ -359,8 +359,8 @@ export default function EmaChatWidget() {
   const panelWidth = getEffectiveWidth(isExpanded, customWidth, viewport.vw, viewport.vh);
 
   const greetingText = activeArticle
-    ? `Hi! I'm Ema, your AI & tech reading assistant. Ask me anything about "${activeArticle.title}", other Nexora stories, or any topic beyond.`
-    : "Hi! I'm Ema, your AI & tech news assistant. Ask me about Nexora's articles or any AI & technology question — I'll cite where every answer comes from.";
+    ? `Hi! I'm Ema, your reading assistant. Ask me anything about "${activeArticle.title}", other Nexora stories, or any topic beyond.`
+    : "Hi! I'm Ema, your assistant. Ask me about Nexora's articles or any question — I'll cite where every answer comes from.";
 
   const subtitleText = attachedQuote
     ? `Attached: "${truncateText(attachedQuote, 42)}"`
