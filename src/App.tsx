@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import ScrollToTop from "./components/ScrollToTop"; 
+import ScrollToTop from "./components/ScrollToTop";
 import NewsFeed from "./pages/admin/NewsFeed";
 import GmailCallback from "./pages/admin/GmailCallback";
 import Homepage from "./pages/Homepage";
@@ -12,13 +13,63 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import ArticleList from "./pages/admin/ArticleList";
 import ArticleEditor from "./pages/admin/ArticleEditor";
 import CategoryManager from "./pages/admin/CategoryManager";
-import { getAuthToken } from "./lib/api";
+import { api, getAuthToken, setAuthToken } from "./lib/api";
 import { EmaProvider } from "./lib/emaContext";
 import EmaChatWidget from "./components/chat/EmaChatWidget";
 
+let verifiedToken: string | null = null;
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = getAuthToken();
-  return token ? <>{children}</> : <Navigate to="/admin/login" replace />;
+  const [status, setStatus] = useState<"checking" | "valid" | "invalid">(() => {
+    if (!token) return "invalid";
+    return verifiedToken === token ? "valid" : "checking";
+  });
+
+  useEffect(() => {
+    if (!token) {
+      verifiedToken = null;
+      setStatus("invalid");
+      return;
+    }
+    if (verifiedToken === token) {
+      setStatus("valid");
+      return;
+    }
+
+    let cancelled = false;
+    api
+      .get<{ username: string }>("/auth/me")
+      .then(() => {
+        if (!cancelled) {
+          verifiedToken = token;
+          setStatus("valid");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          verifiedToken = null;
+          setAuthToken(null);
+          setStatus("invalid");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (status === "invalid") {
+    return <Navigate to="/admin/login" replace />;
+  }
+  if (status === "checking") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-mono text-xs text-zinc-400">
+        Verifying session…
+      </div>
+    );
+  }
+  return <>{children}</>;
 }
 
 export default function App() {
